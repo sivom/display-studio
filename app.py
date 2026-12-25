@@ -1,0 +1,208 @@
+import sys
+import tkinter as tk
+from tkinter import ttk, simpledialog
+from gamma_engine import DEFAULT_PRESETS, get_display_devices, set_gamma, load_data, save_data
+
+class MonitorApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Dual Monitor Studio Controller")
+        self.root.geometry("560x660")
+        self.root.resizable(False, False)
+
+        self.bg, self.card, self.fg, self.muted, self.accent = "#18181f", "#23232e", "#f0f0f5", "#a0a0b2", "#3b82f6"
+        self.root.configure(bg=self.bg)
+
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("TFrame", background=self.bg)
+        style.configure("Card.TFrame", background=self.card)
+        style.configure("TLabel", background=self.bg, foreground=self.fg, font=("Segoe UI", 9))
+        style.configure("Card.TLabel", background=self.card, foreground=self.fg, font=("Segoe UI", 9))
+        style.configure("Header.TLabel", background=self.bg, foreground=self.muted, font=("Segoe UI", 8, "bold"))
+        style.configure("TButton", background="#2f2f3d", foreground=self.fg, borderwidth=0, padding=(10, 6), font=("Segoe UI", 9))
+        style.map("TButton", background=[("active", self.accent)])
+        style.configure("Accent.TButton", background=self.accent, foreground="#ffffff", font=("Segoe UI", 9, "bold"))
+        style.map("Accent.TButton", background=[("active", "#2563eb")])
+        style.configure("Horizontal.TScale", background=self.card, troughcolor="#14141a")
+        style.configure("TEntry", fieldbackground="#14141a", foreground=self.fg, insertcolor=self.fg, borderwidth=0)
+        style.configure("TCombobox", fieldbackground="#23232e", background="#2f2f3d", foreground=self.fg); style.map("TCombobox", fieldbackground=[("readonly", "#23232e")], foreground=[("readonly", self.fg)], selectbackground=[("readonly", "#23232e")], selectforeground=[("readonly", self.fg)])
+
+        self.data = load_data()
+        self.displays = get_display_devices()
+        self.label_to_dev = {label: dev for dev, label, _ in self.displays}
+        self.dev_to_rect = {dev: rect for dev, _, rect in self.displays}
+
+        labels = [label for _, label, _ in self.displays]
+        self.selected_label = tk.StringVar(value=labels[-1] if labels else "")
+
+        top = ttk.Frame(root)
+        top.pack(fill="x", padx=22, pady=(16, 8))
+        ttk.Label(top, text="TARGET DISPLAY", style="Header.TLabel").pack(anchor="w")
+
+        sel_row = ttk.Frame(top)
+        sel_row.pack(fill="x", pady=(4, 0))
+        self.combo = ttk.Combobox(sel_row, textvariable=self.selected_label, values=labels, state="readonly", width=34)
+        self.combo.pack(side="left")
+        self.combo.bind("<<ComboboxSelected>>", self.on_device_change)
+        ttk.Button(sel_row, text="Identify", command=self.identify_screen).pack(side="left", padx=6)
+        ttk.Button(sel_row, text="Sync All", style="Accent.TButton", command=self.apply_to_all_now).pack(side="right")
+
+        ttk.Label(root, text="ACTIVITY MODES", style="Header.TLabel").pack(anchor="w", padx=22, pady=(8, 4))
+        mode_card = ttk.Frame(root, style="Card.TFrame")
+        mode_card.pack(fill="x", padx=22, pady=2)
+
+        row1 = ttk.Frame(mode_card, style="Card.TFrame")
+        row1.pack(fill="x", padx=10, pady=(10, 4))
+        for name in DEFAULT_PRESETS:
+            ttk.Button(row1, text=name, command=lambda n=name: self.apply_preset(DEFAULT_PRESETS[n], n == "Standard")).pack(side="left", padx=3, expand=True, fill="x")
+
+        self.custom_row = ttk.Frame(mode_card, style="Card.TFrame")
+        self.custom_row.pack(fill="x", padx=10, pady=(2, 10))
+        self.rebuild_custom_buttons()
+
+        ttk.Label(root, text="PICTURE & COLOR CALIBRATION (SCROLL WHEEL TO FINE-TUNE)", style="Header.TLabel").pack(anchor="w", padx=22, pady=(10, 4))
+        slider_card = ttk.Frame(root, style="Card.TFrame")
+        slider_card.pack(fill="x", padx=22, pady=2)
+
+        self.controls = {}
+        specs = [
+            ("Brightness (%)", "brightness", 20, 100, 100, False, 1),
+            ("Contrast / Gamma (1.00 = Normal)", "gamma", 0.70, 1.40, 1.00, True, 0.01),
+            ("Shadow Detail / Black Lift (%)", "black_lift", 0, 25, 0, False, 1),
+            ("Warmth / Blue Light Filter (%)", "warmth", 0, 100, 0, False, 1),
+            ("Color Vibrance (-30 to +30)", "vibrance", -30, 30, 0, False, 1),
+            ("Red Trim (%)", "red", 70, 100, 100, False, 1),
+            ("Green Trim (%)", "green", 70, 100, 100, False, 1),
+            ("Blue Trim (%)", "blue", 70, 100, 100, False, 1),
+        ]
+        for idx, (label, key, min_v, max_v, def_v, is_float, step) in enumerate(specs):
+            self.add_slider(slider_card, label, key, min_v, max_v, def_v, is_float, step, 12 if idx == 0 else 4, 12 if idx == 7 else 4)
+
+        bottom = ttk.Frame(root)
+        bottom.pack(fill="x", padx=22, pady=16)
+        ttk.Button(bottom, text="Save Monitor Profile", style="Accent.TButton", command=self.save_monitor_profile).pack(side="left", padx=(0, 6))
+        ttk.Button(bottom, text="+ Save New Mode", command=self.add_custom_preset).pack(side="left", padx=6)
+        ttk.Button(bottom, text="Reset Display", command=lambda: self.apply_preset(DEFAULT_PRESETS["Standard"], True)).pack(side="right")
+
+        self.status = tk.StringVar(value="Ready")
+        ttk.Label(root, textvariable=self.status, style="Header.TLabel").pack(anchor="w", padx=22)
+        self.on_device_change()
+
+    def current_dev(self):
+        return self.label_to_dev.get(self.selected_label.get(), "")
+
+    def rebuild_custom_buttons(self):
+        for w in self.custom_row.winfo_children():
+            w.destroy()
+        customs = self.data.get("custom_presets", {})
+        if not customs:
+            ttk.Label(self.custom_row, text="No custom modes saved yet. Click '+ Save New Mode' below.", style="Card.TLabel").pack(side="left", padx=4)
+            return
+        for name, cfg in customs.items():
+            ttk.Button(self.custom_row, text=f"* {name}", command=lambda c=cfg: self.apply_preset(c, False)).pack(side="left", padx=3)
+
+    def add_custom_preset(self):
+        name = simpledialog.askstring("New Custom Mode", "Enter a name for this mode:", parent=self.root)
+        if name and name.strip():
+            self.data.setdefault("custom_presets", {})[name.strip()] = self.get_current_cfg()
+            save_data(self.data)
+            self.rebuild_custom_buttons()
+            self.status.set(f"Saved custom mode: {name.strip()}")
+
+    def identify_screen(self):
+        rect = self.dev_to_rect.get(self.current_dev())
+        if not rect:
+            return
+        x1, y1, x2, y2 = rect
+        popup = tk.Toplevel(self.root)
+        popup.overrideredirect(True)
+        popup.attributes("-topmost", True)
+        popup.configure(bg=self.accent)
+        popup.geometry(f"320x120+{(x1+x2)//2-160}+{(y1+y2)//2-60}")
+        tk.Label(popup, text=self.selected_label.get(), bg=self.accent, fg="white", font=("Segoe UI", 13, "bold"), wraplength=290).pack(expand=True)
+        self.root.after(1400, popup.destroy)
+
+    def add_slider(self, parent, label, key, min_v, max_v, default_v, is_float, step, pad_top, pad_bot):
+        row = ttk.Frame(parent, style="Card.TFrame")
+        row.pack(fill="x", padx=14, pady=(pad_top, pad_bot))
+        ttk.Label(row, text=label, style="Card.TLabel", width=31).pack(side="left")
+
+        var = tk.DoubleVar(value=default_v)
+        txt = tk.StringVar(value=f"{default_v:.2f}" if is_float else str(int(default_v)))
+
+        def set_val(raw):
+            try:
+                v = round(float(raw), 2) if is_float else int(round(float(raw)))
+                v = max(min_v, min(max_v, v))
+            except ValueError:
+                v = var.get()
+            var.set(v)
+            txt.set(f"{v:.2f}" if is_float else str(v))
+            self.update_display()
+
+        def on_wheel(event):
+            set_val(var.get() + (step if event.delta > 0 else -step))
+
+        slider = ttk.Scale(row, from_=min_v, to=max_v, variable=var, command=set_val)
+        slider.pack(side="left", fill="x", expand=True, padx=(4, 10))
+        slider.bind("<MouseWheel>", on_wheel)
+
+        entry = ttk.Entry(row, textvariable=txt, width=6, justify="center")
+        entry.pack(side="left")
+        entry.bind("<Return>", lambda _: set_val(txt.get()))
+        entry.bind("<FocusOut>", lambda _: set_val(txt.get()))
+        entry.bind("<MouseWheel>", on_wheel)
+        self.controls[key] = (var, txt, default_v, is_float)
+
+    def get_current_cfg(self):
+        return {k: v[0].get() for k, v in self.controls.items()}
+
+    def set_controls(self, cfg):
+        for k, (var, txt, default_v, is_float) in self.controls.items():
+            val = cfg.get(k, default_v)
+            var.set(val)
+            txt.set(f"{val:.2f}" if is_float else str(int(val)))
+        self.update_display()
+
+    def apply_preset(self, preset_cfg, reset_rgb=False):
+        rgb = {c: self.controls[c][0].get() for c in ("red", "green", "blue")}
+        new_cfg = preset_cfg.copy()
+        if not reset_rgb:
+            new_cfg.update(rgb)
+        self.set_controls(new_cfg)
+        self.status.set("Applied activity mode")
+
+    def update_display(self):
+        dev = self.current_dev()
+        if dev:
+            set_gamma(dev, self.get_current_cfg())
+
+    def apply_to_all_now(self):
+        cfg = self.get_current_cfg()
+        for dev, _, _ in self.displays:
+            set_gamma(dev, cfg)
+        self.status.set("Synced settings to ALL connected monitors")
+
+    def save_monitor_profile(self):
+        dev = self.current_dev()
+        if dev:
+            self.data.setdefault("monitors", {})[dev] = self.get_current_cfg()
+            save_data(self.data)
+            self.status.set(f"Saved calibration for {self.selected_label.get()}")
+
+    def on_device_change(self, _=None):
+        self.combo.selection_clear()
+        dev = self.current_dev()
+        self.set_controls(self.data.get("monitors", {}).get(dev, DEFAULT_PRESETS["Standard"]))
+
+if __name__ == "__main__":
+    if "--apply" in sys.argv:
+        data = load_data()
+        for dev, _, _ in get_display_devices():
+            if dev in data.get("monitors", {}):
+                set_gamma(dev, data["monitors"][dev])
+    else:
+        root = tk.Tk()
+        MonitorApp(root)
+        root.mainloop()
