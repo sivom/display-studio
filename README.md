@@ -37,13 +37,8 @@ A dark-themed Windows utility for adjusting screen luminance, contrast, warmth, 
 MIT
 
 
-## Support
-
-If this tool helped calibrate your monitors, you can support the project via [Buy Me a Coffee](https://buymeacoffee.com).
-
 
 ## Support
 
-If **Display Studio** helped calibrate your monitors, you can support the project here:
+If **Display Studio** helped calibrate your monitors, you can [☕ Buy Me a Coffee](https://buymeacoffee.com) to support future open-source tools.
 
-[![Buy Me A Coffee](https://shields.io)](https://buymeacoffee.com)
