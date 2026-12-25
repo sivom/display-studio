@@ -1,16 +1,16 @@
-import sys
+﻿import sys
 import tkinter as tk
 from tkinter import ttk, simpledialog
-from gamma_engine import DEFAULT_PRESETS, get_display_devices, set_gamma, load_data, save_data
+from gamma_engine import DEFAULT_PRESETS, get_display_devices, get_monitor_metadata, set_gamma, load_data, save_data
 
 class MonitorApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Dual Monitor Studio Controller")
-        self.root.geometry("560x660")
+        self.root.geometry("740x730")
         self.root.resizable(False, False)
 
-        self.bg, self.card, self.fg, self.muted, self.accent = "#18181f", "#23232e", "#f0f0f5", "#a0a0b2", "#3b82f6"
+        self.bg, self.card, self.fg, self.muted, self.accent = "#101012", "#1a1a1e", "#f2f2f4", "#8e8e98", "#3b82f6"
         self.root.configure(bg=self.bg)
 
         style = ttk.Style()
@@ -20,13 +20,31 @@ class MonitorApp:
         style.configure("TLabel", background=self.bg, foreground=self.fg, font=("Segoe UI", 9))
         style.configure("Card.TLabel", background=self.card, foreground=self.fg, font=("Segoe UI", 9))
         style.configure("Header.TLabel", background=self.bg, foreground=self.muted, font=("Segoe UI", 8, "bold"))
-        style.configure("TButton", background="#2f2f3d", foreground=self.fg, borderwidth=0, padding=(10, 6), font=("Segoe UI", 9))
+        style.configure("TButton", background="#2f2f3d", foreground=self.fg, borderwidth=0, padding=(6, 6), font=("Segoe UI", 9))
         style.map("TButton", background=[("active", self.accent)])
         style.configure("Accent.TButton", background=self.accent, foreground="#ffffff", font=("Segoe UI", 9, "bold"))
         style.map("Accent.TButton", background=[("active", "#2563eb")])
-        style.configure("Horizontal.TScale", background=self.card, troughcolor="#14141a")
-        style.configure("TEntry", fieldbackground="#14141a", foreground=self.fg, insertcolor=self.fg, borderwidth=0)
-        style.configure("TCombobox", fieldbackground="#23232e", background="#2f2f3d", foreground=self.fg); style.map("TCombobox", fieldbackground=[("readonly", "#23232e")], foreground=[("readonly", self.fg)], selectbackground=[("readonly", "#23232e")], selectforeground=[("readonly", self.fg)])
+        style.map("TCombobox", fieldbackground=[("readonly", "#1a1a1e")], foreground=[("readonly", self.fg)], selectbackground=[("readonly", "#1a1a1e")], selectforeground=[("readonly", self.fg)])
+        for b_name, (bg_c, act_c) in {
+            "Standard": ("#3b5998", "#4c70ba"), "Office": ("#0f766e", "#14968c"),
+            "Coding": ("#15803d", "#1c9c4c"), "Reading": ("#b45309", "#d4650c"),
+            "Movie": ("#6d28d9", "#813cf0"), "Photo": ("#0284c7", "#0ea5e9"),
+            "Video": ("#db2777", "#ec4899"), "Custom": ("#be185d", "#db2777"),
+            "NewMode": ("#059669", "#10b981"), "Reset": ("#b91c1c", "#dc2626"),
+        }.items():
+            style.configure(f"{b_name}.TButton", background=bg_c, foreground="#ffffff", font=("Segoe UI", 9, "bold"))
+            style.map(f"{b_name}.TButton", background=[("active", act_c)])
+        for s_key, (thumb_c, trough_c) in {
+            "brightness": ("#eab308", "#423815"), "gamma": ("#38bdf8", "#163647"),
+            "black_lift": ("#a855f7", "#2e1a47"), "warmth": ("#f97316", "#452310"),
+            "vibrance": ("#ec4899", "#45162e"), "red": ("#ef4444", "#451616"),
+            "green": ("#22c55e", "#143d23"), "blue": ("#3b82f6", "#172c4f"),
+        }.items():
+            style.configure(f"{s_key}.Horizontal.TScale", background=thumb_c, troughcolor=trough_c)
+            style.map(f"{s_key}.Horizontal.TScale", background=[("active", "#ffffff")])
+        style.configure("Horizontal.TScale", background=self.card, troughcolor="#0d0d0f")
+        style.configure("TEntry", fieldbackground="#0d0d0f", foreground=self.fg, insertcolor=self.fg, borderwidth=0)
+        style.configure("TCombobox", fieldbackground="#1a1a1e", background="#28282e", foreground=self.fg); style.map("TCombobox", fieldbackground=[("readonly", "#23232e")], foreground=[("readonly", self.fg)], selectbackground=[("readonly", "#23232e")], selectforeground=[("readonly", self.fg)])
 
         self.data = load_data()
         self.displays = get_display_devices()
@@ -42,7 +60,7 @@ class MonitorApp:
 
         sel_row = ttk.Frame(top)
         sel_row.pack(fill="x", pady=(4, 0))
-        self.combo = ttk.Combobox(sel_row, textvariable=self.selected_label, values=labels, state="readonly", width=34)
+        self.combo = ttk.Combobox(sel_row, textvariable=self.selected_label, values=labels, state="readonly", width=42)
         self.combo.pack(side="left")
         self.combo.bind("<<ComboboxSelected>>", self.on_device_change)
         ttk.Button(sel_row, text="Identify", command=self.identify_screen).pack(side="left", padx=6)
@@ -55,7 +73,7 @@ class MonitorApp:
         row1 = ttk.Frame(mode_card, style="Card.TFrame")
         row1.pack(fill="x", padx=10, pady=(10, 4))
         for name in DEFAULT_PRESETS:
-            ttk.Button(row1, text=name, command=lambda n=name: self.apply_preset(DEFAULT_PRESETS[n], n == "Standard")).pack(side="left", padx=3, expand=True, fill="x")
+            ttk.Button(row1, text=name, style=f"{name}.TButton", command=lambda n=name: self.apply_preset(DEFAULT_PRESETS[n], n == "Standard")).pack(side="left", padx=3, expand=True, fill="x")
 
         self.custom_row = ttk.Frame(mode_card, style="Card.TFrame")
         self.custom_row.pack(fill="x", padx=10, pady=(2, 10))
@@ -82,9 +100,13 @@ class MonitorApp:
         bottom = ttk.Frame(root)
         bottom.pack(fill="x", padx=22, pady=16)
         ttk.Button(bottom, text="Save Monitor Profile", style="Accent.TButton", command=self.save_monitor_profile).pack(side="left", padx=(0, 6))
-        ttk.Button(bottom, text="+ Save New Mode", command=self.add_custom_preset).pack(side="left", padx=6)
-        ttk.Button(bottom, text="Reset Display", command=lambda: self.apply_preset(DEFAULT_PRESETS["Standard"], True)).pack(side="right")
+        ttk.Button(bottom, text="+ Save New Mode", style="NewMode.TButton", command=self.add_custom_preset).pack(side="left", padx=6)
+        ttk.Button(bottom, text="Reset Display", style="Reset.TButton", command=lambda: self.apply_preset(DEFAULT_PRESETS["Standard"], True)).pack(side="right")
 
+        meta_card = ttk.Frame(root, style="Card.TFrame")
+        meta_card.pack(fill="x", padx=22, pady=(0, 8))
+        self.meta_var = tk.StringVar(value="")
+        ttk.Label(meta_card, textvariable=self.meta_var, style="Card.TLabel", foreground="#d4d4dc", font=("Consolas", 10)).pack(anchor="w", padx=14, pady=10)
         self.status = tk.StringVar(value="Ready")
         ttk.Label(root, textvariable=self.status, style="Header.TLabel").pack(anchor="w", padx=22)
         self.on_device_change()
@@ -100,7 +122,7 @@ class MonitorApp:
             ttk.Label(self.custom_row, text="No custom modes saved yet. Click '+ Save New Mode' below.", style="Card.TLabel").pack(side="left", padx=4)
             return
         for name, cfg in customs.items():
-            ttk.Button(self.custom_row, text=f"* {name}", command=lambda c=cfg: self.apply_preset(c, False)).pack(side="left", padx=3)
+            ttk.Button(self.custom_row, text=f"* {name}", style="Custom.TButton", command=lambda c=cfg: self.apply_preset(c, False)).pack(side="left", padx=3)
 
     def add_custom_preset(self):
         name = simpledialog.askstring("New Custom Mode", "Enter a name for this mode:", parent=self.root)
@@ -144,7 +166,7 @@ class MonitorApp:
         def on_wheel(event):
             set_val(var.get() + (step if event.delta > 0 else -step))
 
-        slider = ttk.Scale(row, from_=min_v, to=max_v, variable=var, command=set_val)
+        slider = ttk.Scale(row, from_=min_v, to=max_v, variable=var, style=f"{key}.Horizontal.TScale", command=set_val)
         slider.pack(side="left", fill="x", expand=True, padx=(4, 10))
         slider.bind("<MouseWheel>", on_wheel)
 
@@ -176,12 +198,12 @@ class MonitorApp:
     def update_display(self):
         dev = self.current_dev()
         if dev:
-            set_gamma(dev, self.get_current_cfg())
+            cfg = self.get_current_cfg(); self.data.setdefault("monitors", {})[dev] = cfg; self.data.setdefault("monitors", {})[dev] = cfg.copy(); set_gamma(dev, cfg)
 
     def apply_to_all_now(self):
         cfg = self.get_current_cfg()
         for dev, _, _ in self.displays:
-            set_gamma(dev, cfg)
+            self.data.setdefault("monitors", {})[dev] = cfg.copy(); set_gamma(dev, cfg)
         self.status.set("Synced settings to ALL connected monitors")
 
     def save_monitor_profile(self):
@@ -193,7 +215,9 @@ class MonitorApp:
 
     def on_device_change(self, _=None):
         self.combo.selection_clear()
+        self.combo.selection_clear()
         dev = self.current_dev()
+        self.meta_var.set(get_monitor_metadata(dev))
         self.set_controls(self.data.get("monitors", {}).get(dev, DEFAULT_PRESETS["Standard"]))
 
 if __name__ == "__main__":
@@ -206,3 +230,5 @@ if __name__ == "__main__":
         root = tk.Tk()
         MonitorApp(root)
         root.mainloop()
+
+
