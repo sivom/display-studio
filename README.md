@@ -14,7 +14,7 @@ A dark-themed Windows utility for adjusting screen luminance, contrast, warmth, 
 
 1. **Clone and create a virtual environment:**
    ```powershell
-   git clone https://github.com
+   git clone https://github.com/sivom/display-studio
    cd display-studio
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
@@ -40,5 +40,5 @@ MIT
 
 ## Support
 
-If **Display Studio** helped calibrate your monitors, you can [☕ Buy Me a Coffee](https://buymeacoffee.com) to support future open-source tools.
+If **Display Studio** helped calibrate your monitors, you can [☕ Buy Me a Coffee](https://buymeacoffee.com/sivom) to support future open-source tools.
 
