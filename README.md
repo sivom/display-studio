@@ -23,7 +23,7 @@ Built using Python's standard library (`tkinter` and `ctypes` via `gdi32.SetDevi
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/sivom/display-studio.git
    cd display-studio
    ```
 
