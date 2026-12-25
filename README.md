@@ -2,7 +2,7 @@
 
 A dark-themed Windows utility for calibrating brightness, contrast, warmth, and RGB color balance across multiple monitors using Python's built-in libraries.
 
-![Display Studio UI](assets/screenshot.png)
+![Display Studio UI](screenshot.png)
 
 ## Highlights
 
@@ -24,3 +24,4 @@ Run `pythonw.exe app.py --apply` on startup to load saved monitor profiles silen
 ## License
 
 MIT
+
