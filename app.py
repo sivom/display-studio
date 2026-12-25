@@ -1,5 +1,8 @@
 ﻿import sys
+import threading
 import tkinter as tk
+import pystray
+from PIL import Image, ImageDraw
 from tkinter import ttk, simpledialog
 from gamma_engine import DEFAULT_PRESETS, get_display_devices, get_monitor_metadata, set_gamma, load_data, save_data
 
@@ -110,6 +113,9 @@ class MonitorApp:
         self.status = tk.StringVar(value="Ready")
         ttk.Label(root, textvariable=self.status, style="Header.TLabel").pack(anchor="w", padx=22)
         self.on_device_change()
+        self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
+        self.root.bind("<Unmap>", lambda e: self.hide_to_tray() if e.widget is self.root and self.root.state() == "iconic" else None)
+        self.start_tray()
 
     def current_dev(self):
         return self.label_to_dev.get(self.selected_label.get(), "")
@@ -220,6 +226,50 @@ class MonitorApp:
         self.meta_var.set(get_monitor_metadata(dev))
         self.set_controls(self.data.get("monitors", {}).get(dev, DEFAULT_PRESETS["Standard"]))
 
+    def create_tray_image(self):
+        img = Image.new("RGBA", (64, 64), (16, 16, 18, 255))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([6, 10, 58, 44], radius=6, outline="#3b82f6", width=4, fill="#1a1a1e")
+        draw.rectangle([12, 16, 26, 38], fill="#eab308")
+        draw.rectangle([28, 16, 40, 38], fill="#22c55e")
+        draw.rectangle([42, 16, 52, 38], fill="#3b82f6")
+        draw.rectangle([26, 44, 38, 52], fill="#8e8e98")
+        draw.rectangle([18, 52, 46, 56], fill="#8e8e98")
+        return img
+
+    def start_tray(self):
+        menu = pystray.Menu(
+            pystray.MenuItem("Open Display Studio", self.show_window, default=True),
+            pystray.MenuItem("Re-Apply Saved Profiles", lambda icon, item: self.reapply_saved()),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Exit", self.quit_app)
+        )
+        self.tray_icon = pystray.Icon("DisplayStudio", self.create_tray_image(), "Display Studio", menu)
+        threading.Thread(target=self.tray_icon.run, daemon=True).start()
+
+    def reapply_saved(self):
+        self.data = load_data()
+        for dev, _, _ in self.displays:
+            if dev in self.data.get("monitors", {}):
+                cfg = self.data["monitors"][dev]
+                self.session_state[dev] = cfg.copy()
+                set_gamma(dev, cfg)
+
+    def hide_to_tray(self):
+        self.root.withdraw()
+
+    def show_window(self, icon=None, item=None):
+        self.root.after(0, self._restore_window)
+
+    def _restore_window(self):
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
+
+    def quit_app(self, icon=None, item=None):
+        self.tray_icon.stop()
+        self.root.after(0, self.root.destroy)
+
 if __name__ == "__main__":
     if "--apply" in sys.argv:
         data = load_data()
@@ -228,7 +278,10 @@ if __name__ == "__main__":
                 set_gamma(dev, data["monitors"][dev])
     else:
         root = tk.Tk()
-        MonitorApp(root)
+        app = MonitorApp(root)
+        if "--tray" in sys.argv:
+            app.reapply_saved()
+            root.withdraw()
         root.mainloop()
 
 
