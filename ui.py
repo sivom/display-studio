@@ -1,5 +1,4 @@
-@'
-import tkinter as tk
+﻿import tkinter as tk
 from tkinter import ttk, simpledialog
 from gamma_engine import DEFAULT_PRESETS, get_display_devices, get_monitor_metadata, set_gamma, load_data, save_data
 from theme import ACCENT_COLOR, apply_studio_theme
@@ -204,7 +203,7 @@ class MonitorApp:
             set_gamma(dev, cfg)
         self.status.set("Synced settings to ALL connected monitors")
 
-      def save_monitor_profile(self):
+    def save_monitor_profile(self):
         dev = self.current_dev()
         if dev:
             cfg = self.get_current_cfg()
