@@ -35,3 +35,8 @@ A dark-themed Windows utility for adjusting screen luminance, contrast, warmth, 
 
 ## License
 MIT
+
+
+## Support
+
+If this tool helped calibrate your monitors, you can support the project via [Buy Me a Coffee](https://buymeacoffee.com).
