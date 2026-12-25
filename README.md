@@ -16,12 +16,13 @@ A dark-themed Windows utility for calibrating brightness, contrast, warmth, and 
 ```bash
 git clone https://github.com
 cd display-studio
-python app.py
+python main.py
 ```
 
-Run `pythonw.exe app.py --apply` on startup to load saved monitor profiles silently.
+Run `pythonw.exe main.py --apply` on startup to load saved monitor profiles silently.
 
 ## License
 
 MIT
+
 
